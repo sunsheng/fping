@@ -1,0 +1,50 @@
+# Makefile.win - cross-compile fping for Windows (mingw-w64), Stage-1 IPv4 port.
+#
+# Usage:
+#   make -f Makefile.win                  # build win/fping.exe
+#   make -f Makefile.win clean
+#   make -f Makefile.win CC=i686-w64-mingw32-gcc   # 32-bit build
+#
+# Requires a mingw-w64 toolchain. Links against Winsock (ws2_32) and the IP
+# helper API (iphlpapi, for if_nametoindex etc.).
+
+CC       = x86_64-w64-mingw32-gcc
+WINDIR   = win
+SRCDIR   = src
+
+# win/ first so its hand-written config.h shadows anything in the tree.
+CPPFLAGS = -I$(WINDIR) -I$(SRCDIR)
+CFLAGS  ?= -Wall -Wextra -Wno-sign-compare -O2 -g
+# -static: self-contained exe (no libwinpthread-1.dll / libgcc dependency on
+#  the target machine, which clock_gettime via -lpthread would otherwise need).
+LDFLAGS  = -static
+# ws2_32: Winsock, iphlpapi: IP helper API, pthread: provides clock_gettime
+LDLIBS   = -lws2_32 -liphlpapi -lpthread
+
+# Stage-1 sources: shared portable files + the Windows IPv4 socket layer.
+# (socket4.c / socket6.c are intentionally excluded; IPv6 is out of scope.)
+SRCS = \
+	$(SRCDIR)/fping.c \
+	$(SRCDIR)/flags.c \
+	$(SRCDIR)/output.c \
+	$(SRCDIR)/stats.c \
+	$(SRCDIR)/seqmap.c \
+	$(SRCDIR)/optparse.c \
+	$(SRCDIR)/socket4_win.c
+
+OBJS = $(SRCS:.c=.o)
+
+TARGET = $(WINDIR)/fping.exe
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS) $(LDLIBS)
+
+%.o: %.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
+
+clean:
+	rm -f $(OBJS) $(TARGET)
+
+.PHONY: all clean

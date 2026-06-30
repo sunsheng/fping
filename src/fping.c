@@ -64,6 +64,11 @@ extern "C" {
 #include <stddef.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include "win_compat.h"
+#include "win_icmp.h"
+#include <ctype.h>
+#else
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/types.h>
@@ -86,6 +91,7 @@ extern "C" {
 #include <netdb.h>
 
 #include <sys/select.h>
+#endif /* _WIN32 */
 
 /*** compatibility ***/
 
@@ -111,7 +117,7 @@ extern "C" {
 
 extern char *optarg;
 extern int optind, opterr;
-#ifndef h_errno
+#if !defined(h_errno) && !defined(_WIN32)
 extern int h_errno;
 #endif
 
@@ -441,6 +447,16 @@ int main(int argc, char **argv)
     struct optparse optparse_state;
 #ifdef USE_SIGACTION
     struct sigaction act;
+#endif
+
+#ifdef _WIN32
+    {
+        WSADATA wsa_data;
+        if (WSAStartup(MAKEWORD(2, 2), &wsa_data) != 0) {
+            fprintf(stderr, "fping: WSAStartup failed\n");
+            exit(1);
+        }
+    }
 #endif
 
     /* pre-parse -h/--help, so that we also can output help information
@@ -1323,6 +1339,9 @@ int main(int argc, char **argv)
     if (sigaction(SIGQUIT, &act, NULL) || sigaction(SIGINT, &act, NULL)) {
         crash_and_burn("failure to set signal handler");
     }
+#elif defined(_WIN32)
+    /* Windows has no SIGQUIT; only the Ctrl-C (SIGINT) handler is wired up. */
+    signal(SIGINT, signal_handler);
 #else
     signal(SIGINT, signal_handler);
     signal(SIGQUIT, signal_handler);

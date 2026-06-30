@@ -4,12 +4,16 @@
 #define __APPLE_USE_RFC_3542 1
 
 #include <stdint.h>
+#include <inttypes.h>
+#ifdef _WIN32
+#include "win_compat.h"
+#else
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <netinet/in.h>
-#include <inttypes.h>
 #include <sys/time.h>
 #include <netdb.h>
+#endif
 
 /* Structure definitions */
 typedef struct ip_header_result {

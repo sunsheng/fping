@@ -42,6 +42,46 @@ provided that your GID is included in the range defined in
 fping in rootless / unprivileged containers. The --fwmark option needs root or
 cap_net_admin.
 
+## Cross-compiling static binaries
+
+### Linux ARM32 (musl, fully static)
+
+Using a musl cross-toolchain (e.g. the prebuilt `arm-linux-musleabihf-cross`
+from <https://musl.cc/>) produces a single statically-linked binary with no
+glibc/musl runtime dependency, ideal for embedded ARM devices:
+
+```sh
+./autogen.sh    # only needed when building from a Git checkout
+export PATH=/path/to/arm-linux-musleabihf-cross/bin:$PATH
+./configure --host=arm-linux-musleabihf \
+    CC=arm-linux-musleabihf-gcc \
+    CFLAGS="-static -O2" LDFLAGS="-static"
+make
+# src/fping is now a static ARM ELF:
+#   ELF 32-bit LSB executable, ARM, ... statically linked
+```
+
+### Windows x86_64 (mingw-w64, static, IPv4-only)
+
+A minimal Windows port is provided via a dedicated `Makefile.win` and the
+`src/win_*.{c,h}` / `win/config.h` compatibility layer. It builds a
+self-contained `win/fping.exe` that depends only on system DLLs
+(`KERNEL32.dll`, `msvcrt.dll`, `WS2_32.dll`):
+
+```sh
+make -f Makefile.win
+# 32-bit build instead:
+make -f Makefile.win CC=i686-w64-mingw32-gcc
+```
+
+Notes and current limitations of the Windows build:
+
+* **IPv4 only** — IPv6 is not supported.
+* Must be run from an **Administrator** prompt (raw ICMP sockets require
+  elevation; Windows has no `cap_net_raw` / setuid equivalent).
+* `--oiface` (outgoing interface / source-address selection), kernel receive
+  timestamps and received TTL/TOS reporting are not available.
+
 ## Usage
 
 Have a look at the [fping(8)](doc/fping.pod) manual page for usage help.
